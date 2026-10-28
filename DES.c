@@ -1,20 +1,4 @@
-/*
- * CSE451 Computer & Network Security - Assignment 1: DES (ECB mode)
- *
- * Team members:
- *   1. Name: ______________________   ID: __________
- *   2. Name: ______________________   ID: __________
- *   3. Name: ______________________   ID: __________
- *   4. Name: ______________________   ID: __________
- *   5. Name: ______________________   ID: __________
- *
- * Build : gcc -O3 2200716.c -o 2200716
- * Usage : 2200716 "e" key plaintext  ciphertext
- *         2200716 "d" key ciphertext plaintext
- *
- * ECB mode, no padding. The input length must be a multiple of 8 bytes;
- * otherwise an error is printed and the program exits with status 1.
- */
+
 
 #include <stdio.h>
 
