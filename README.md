@@ -3,15 +3,15 @@
 ### How to run
 **1. Build the Project**
 ```
-gcc .\DES.c -o des
+gcc .\2200716.c -o des
 ```
 
 **2. Run**  
 - Encryption
 ```
-des.exe "e" key  plaintext  ciphertext 
+2200716.exe "e" key  plaintext  ciphertext 
 ```
 - Decryption
 ```
-es.exe "d"  key  plaintext  ciphertext 
+2200716.exe "d"  key  plaintext  ciphertext 
 ```
