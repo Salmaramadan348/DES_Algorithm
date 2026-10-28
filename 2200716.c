@@ -1,15 +1,21 @@
-
-
+#define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
+/*
+* CSE451 - Assignment 1: DES
+* Team members:
+ *   1. Name: Aya Mohamed Mohamed Kamel   ID: 2200716
+ *   2. Name: Aaesha Mahmod Bedair        ID: 2200510
+ *   3. Name: Salma Ramadan Mohamed       ID: 2200381
+ *   4. Name: Menna Ayman Hassan          ID: 2200236
+ *   5. Name: Farah Haitham Saddik        ID: 2200485
+*/
 
 typedef unsigned char      u8;
 typedef unsigned int       u32;
 typedef unsigned long long u64;
 
-/* ---------------------------------------------------------------------
- * Standard DES tables (FIPS 46-3). Entries are 1-based bit positions,
- * where bit 1 is the most significant bit.
- * ------------------------------------------------------------------- */
+/* DES permutation and substitution tables*/
+
 static const u8 IP[64] = {
     58,50,42,34,26,18,10, 2, 60,52,44,36,28,20,12, 4,
     62,54,46,38,30,22,14, 6, 64,56,48,40,32,24,16, 8,
@@ -58,11 +64,11 @@ static const u8 SBOX[8][64] = {
     13, 7, 0, 9, 3, 4, 6,10, 2, 8, 5,14,12,11,15, 1,
     13, 6, 4, 9, 8,15, 3, 0,11, 1, 2,12, 5,10,14, 7,
      1,10,13, 0, 6, 9, 8, 7, 4,15,14, 3,11, 5, 2,12 },
-  {  7,13,14, 3, 0, 6, 9,10, 1, 2, 8, 5,11,12, 4,15,
+  { 7,13,14, 3, 0, 6, 9,10, 1, 2, 8, 5,11,12, 4,15,
     13, 8,11, 5, 6,15, 0, 3, 4, 7, 2,12, 1,10,14, 9,
     10, 6, 9, 0,12,11, 7,13,15, 1, 3,14, 5, 2, 8, 4,
      3,15, 0, 6,10, 1,13, 8, 9, 4, 5,11,12, 7, 2,14 },
-  {  2,12, 4, 1, 7,10,11, 6, 8, 5, 3,15,13, 0,14, 9,
+  { 2,12, 4, 1, 7,10,11, 6, 8, 5, 3,15,13, 0,14, 9,
     14,11, 2,12, 4, 7,13, 1, 5, 0,15,10, 3, 9, 8, 6,
      4, 2, 1,11,10,13, 7, 8,15, 9,12, 5, 6, 3, 0,14,
     11, 8,12, 7, 1,14, 2,13, 6,15, 0, 9,10, 4, 5, 3 },
@@ -70,7 +76,7 @@ static const u8 SBOX[8][64] = {
     10,15, 4, 2, 7,12, 9, 5, 6, 1,13,14, 0,11, 3, 8,
      9,14,15, 5, 2, 8,12, 3, 7, 0, 4,10, 1,13,11, 6,
      4, 3, 2,12, 9, 5,15,10,11,14, 1, 7, 6, 0, 8,13 },
-  {  4,11, 2,14,15, 0, 8,13, 3,12, 9, 7, 5,10, 6, 1,
+  { 4,11, 2,14,15, 0, 8,13, 3,12, 9, 7, 5,10, 6, 1,
     13, 0,11, 7, 4, 9, 1,10,14, 3, 5,12, 2,15, 8, 6,
      1, 4,11,13,12, 3, 7,14,10,15, 6, 8, 0, 5, 9, 2,
      6,11,13, 8, 1, 4,10, 7, 9, 5, 0,15,14, 2, 3,12 },
@@ -80,17 +86,13 @@ static const u8 SBOX[8][64] = {
      2, 1,14, 7, 4,10, 8,13,15,12, 9, 0, 3, 5, 6,11 }
 };
 
-/* ---------------------------------------------------------------------
- * Precomputed lookup tables (built once at start-up for speed)
- * ------------------------------------------------------------------- */
 static u64 IP_T[8][256];   /* initial permutation, one table per input byte */
 static u64 FP_T[8][256];   /* final permutation,   one table per input byte */
 static u32 SP[8][64];      /* S-box substitution fused with the P permutation */
 static u8  subkey[16][8];  /* 16 round keys, each as eight 6-bit groups */
 
-/* Generic bit permutation: picks bits of 'in' (n_in bits wide) following
- * 'table' (1-based, MSB first) and returns an n_out-bit result. */
-static u64 permute(u64 in, const u8 *table, int n_out, int n_in)
+/* Generic bit permutation (used by init_tables and key_schedule) */
+static u64 permute(u64 in, const u8* table, int n_out, int n_in)
 {
     u64 out = 0;
     int i;
@@ -106,8 +108,7 @@ static void init_tables(void)
 {
     int b, v, s;
 
-    /* Byte-wise IP / FP tables: permuting a 64-bit word is the OR of the
-     * permutation of each of its 8 bytes (permutations are bit-linear). */
+    /* Precompute lookup tables for the initial and final permutations */
     for (b = 0; b < 8; b++) {
         for (v = 0; v < 256; v++) {
             u64 x = (u64)v << (56 - 8 * b);
@@ -116,7 +117,7 @@ static void init_tables(void)
         }
     }
 
-    /* Combined S-box + P table */
+    /* Precompute tables combining S-box substitution and P permutation */
     for (s = 0; s < 8; s++) {
         for (v = 0; v < 64; v++) {
             int row = ((v & 0x20) >> 4) | (v & 1);   /* outer bits */
@@ -147,18 +148,18 @@ static void key_schedule(u64 key)
 }
 
 /* DES round function f(R, K): expansion, key mixing, S-boxes + P. */
-static inline u32 feistel(u32 r, const u8 *k)
+static inline u32 feistel(u32 r, const u8* k)
 {
     u32 t = rotr32(r, 1);   /* groups 0..6 come from here */
     u32 u = rotl32(r, 1);   /* group 7 comes from here    */
     return SP[0][((t >> 26) & 0x3F) ^ k[0]]
-         | SP[1][((t >> 22) & 0x3F) ^ k[1]]
-         | SP[2][((t >> 18) & 0x3F) ^ k[2]]
-         | SP[3][((t >> 14) & 0x3F) ^ k[3]]
-         | SP[4][((t >> 10) & 0x3F) ^ k[4]]
-         | SP[5][((t >>  6) & 0x3F) ^ k[5]]
-         | SP[6][((t >>  2) & 0x3F) ^ k[6]]
-         | SP[7][( u        & 0x3F) ^ k[7]];
+        | SP[1][((t >> 22) & 0x3F) ^ k[1]]
+        | SP[2][((t >> 18) & 0x3F) ^ k[2]]
+        | SP[3][((t >> 14) & 0x3F) ^ k[3]]
+        | SP[4][((t >> 10) & 0x3F) ^ k[4]]
+        | SP[5][((t >> 6) & 0x3F) ^ k[5]]
+        | SP[6][((t >> 2) & 0x3F) ^ k[6]]
+        | SP[7][(u & 0x3F) ^ k[7]];
 }
 
 /* Encrypt (decrypt=0) or decrypt (decrypt=1) one 64-bit block. */
@@ -174,7 +175,7 @@ static inline u64 des_block(u64 x, int decrypt)
     r = (u32)ip;
 
     for (i = 0; i < 16; i++) {
-        const u8 *k = decrypt ? subkey[15 - i] : subkey[i];
+        const u8* k = decrypt ? subkey[15 - i] : subkey[i];
         tmp = r;
         r = l ^ feistel(r, k);
         l = tmp;
@@ -185,9 +186,7 @@ static inline u64 des_block(u64 x, int decrypt)
     return out;
 }
 
-/* ---------------------------------------------------------------------
- * Helpers for files / key parsing
- * ------------------------------------------------------------------- */
+/* Convert a hexadecimal character to its value. */
 static int hexval(int c)
 {
     if (c >= '0' && c <= '9') return c - '0';
@@ -196,13 +195,12 @@ static int hexval(int c)
     return -1;
 }
 
-/* Reads the key file. Normally 8 raw bytes; if the file instead holds
- * 16 hexadecimal characters, they are parsed as hex. */
-static int read_key(const char *name, u64 *key)
+/* Read a key from a file. */
+static int read_key(const char* name, u64* key)
 {
     u8 buf[64];
     size_t n, i;
-    FILE *f = fopen(name, "rb");
+    FILE* f = fopen(name, "rb");
     if (!f) return 0;
     n = fread(buf, 1, sizeof buf, f);
     fclose(f);
@@ -229,27 +227,25 @@ static int read_key(const char *name, u64 *key)
 #define BUF_SIZE (1 << 20)          /* 1 MiB, multiple of 8 */
 static u8 buffer[BUF_SIZE];
 
-/* ECB: transform n bytes (a whole number of 8-byte blocks) in place. */
-static void crypt_blocks(u8 *b, size_t n, int decrypt)
+/* Encrypt or decrypt a sequence of 8-byte blocks in place. */
+static void crypt_blocks(u8* b, size_t n, int decrypt)
 {
     size_t i;
     for (i = 0; i < n; i += 8) {
-        u64 x = ((u64)b[i]     << 56) | ((u64)b[i + 1] << 48) |
-                ((u64)b[i + 2] << 40) | ((u64)b[i + 3] << 32) |
-                ((u64)b[i + 4] << 24) | ((u64)b[i + 5] << 16) |
-                ((u64)b[i + 6] <<  8) |  (u64)b[i + 7];
+        u64 x = ((u64)b[i] << 56) | ((u64)b[i + 1] << 48) |
+            ((u64)b[i + 2] << 40) | ((u64)b[i + 3] << 32) |
+            ((u64)b[i + 4] << 24) | ((u64)b[i + 5] << 16) |
+            ((u64)b[i + 6] << 8) | (u64)b[i + 7];
         x = des_block(x, decrypt);
-        b[i]     = (u8)(x >> 56); b[i + 1] = (u8)(x >> 48);
+        b[i] = (u8)(x >> 56); b[i + 1] = (u8)(x >> 48);
         b[i + 2] = (u8)(x >> 40); b[i + 3] = (u8)(x >> 32);
         b[i + 4] = (u8)(x >> 24); b[i + 5] = (u8)(x >> 16);
-        b[i + 6] = (u8)(x >>  8); b[i + 7] = (u8) x;
+        b[i + 6] = (u8)(x >> 8); b[i + 7] = (u8)x;
     }
 }
 
-/* Determines the size of an open binary file.
- * Returns 1 and stores the size if known, 0 if it cannot be determined,
- * -1 if the file could not be rewound afterwards. */
-static int input_size(FILE *f, long *size)
+/* Determine the size of an open binary file. */
+static int input_size(FILE* f, long* size)
 {
     long s;
     if (fseek(f, 0L, SEEK_END) != 0) return 0;
@@ -260,12 +256,12 @@ static int input_size(FILE *f, long *size)
     return 1;
 }
 
-int main(int argc, char **argv)
+int main(int argc, char** argv)
 {
     int decrypt, st;
     u64 key;
     long size = 0;
-    FILE *in, *out;
+    FILE* in, * out;
     size_t n;
 
     if (argc != 5 || !((argv[1][0] == 'e' || argv[1][0] == 'd') && !argv[1][1])) {
@@ -291,7 +287,7 @@ int main(int argc, char **argv)
     }
     if (st == 1 && size % 8 != 0) {
         fprintf(stderr, "Error: %s is %ld bytes; the length must be a multiple of 8 "
-                        "(no padding is used)\n", argv[3], size);
+            "(no padding is used)\n", argv[3], size);
         fclose(in);
         return 1;
     }
@@ -305,15 +301,12 @@ int main(int argc, char **argv)
 
     init_tables();
     key_schedule(key);
-
-    /* ECB: every 8-byte block is processed independently with the same key.
-     * fread() only returns less than BUF_SIZE at end-of-file or on error, so a
-     * chunk whose length is not a multiple of 8 can only be the final one. */
+    /* 	Read, encrypt or decrypt, and write the file in blocks. */
     while ((n = fread(buffer, 1, BUF_SIZE, in)) > 0) {
         if (n & 7) {
             fprintf(stderr, "Error: %s ends with an incomplete block (%u extra byte(s)); "
-                            "the length must be a multiple of 8\n",
-                    argv[3], (unsigned)(n & 7));
+                "the length must be a multiple of 8\n",
+                argv[3], (unsigned)(n & 7));
             fclose(in); fclose(out);
             return 1;
         }
