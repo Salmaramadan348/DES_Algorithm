@@ -3,7 +3,7 @@
 ### How to run
 **1. Build the Project**
 ```
-gcc .\2200716.c -o des
+gcc .\2200716.c -o 2200716
 ```
 
 **2. Run**  
