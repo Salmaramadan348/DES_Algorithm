@@ -1,5 +1,5 @@
-#define _CRT_SECURE_NO_WARNINGS
 #include <stdio.h>
+#include <time.h>
 /*
 * CSE451 - Assignment 1: DES
 * Team members:
@@ -276,6 +276,9 @@ int main(int argc, char** argv)
     long size = 0;
     FILE* in, * out;
     size_t n;
+    clock_t start, end;
+    double time_taken = 0;
+    double total_bytes = 0;
 
     if (argc != 5 || !((argv[1][0] == 'e' || argv[1][0] == 'd') && !argv[1][1])) {
         fprintf(stderr, "Usage: %s \"e\"|\"d\" key input output\n", argv[0]);
@@ -323,10 +326,17 @@ int main(int argc, char** argv)
             fclose(in); fclose(out);
             return 1;
         }
+        start = clock();
+
         crypt_blocks(buffer, n, decrypt);
 
-        /* Display encrypted data as hexadecimal */
-        if (!decrypt) {
+        end = clock();
+
+        time_taken += (double)(end - start) / CLOCKS_PER_SEC;
+        total_bytes += n;
+
+        /* Display encrypted and decrypted data as hexadecimal */
+        if (size <= 1024) {
             print_hex(buffer, n);
         }
 
@@ -346,6 +356,12 @@ int main(int argc, char** argv)
     if (fclose(out) != 0) {
         fprintf(stderr, "Error: write failed\n");
         return 1;
+    }
+    printf("\nExecution Time: %.6f seconds\n", time_taken);
+
+    if (time_taken > 0) {
+        double speed = (total_bytes / (1024.0 * 1024.0)) / time_taken;
+        printf("Encryption/Decryption Speed: %.2f MB/s\n", speed);
     }
     return 0;
 }
