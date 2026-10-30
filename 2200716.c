@@ -255,6 +255,19 @@ static int input_size(FILE* f, long* size)
     *size = s;
     return 1;
 }
+void print_hex(const u8* data, size_t n)
+{
+    printf("Ciphertext (HEX):\n");
+
+    for (size_t i = 0; i < n; i++) {
+        printf("%02X", data[i]);
+
+        if ((i + 1) % 8 == 0)
+            printf(" ");
+    }
+
+    printf("\n");
+}
 
 int main(int argc, char** argv)
 {
@@ -311,6 +324,12 @@ int main(int argc, char** argv)
             return 1;
         }
         crypt_blocks(buffer, n, decrypt);
+
+        /* Display encrypted data as hexadecimal */
+        if (!decrypt) {
+            print_hex(buffer, n);
+        }
+
         if (fwrite(buffer, 1, n, out) != n) {
             fprintf(stderr, "Error: write failed\n");
             fclose(in); fclose(out);
